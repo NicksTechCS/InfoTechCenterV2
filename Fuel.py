@@ -1,11 +1,39 @@
 # Fuel.py
-# Simulated car gasoline dashboard with custom little icons (no GPS readout)
+# Simulated car gasoline dashboard, full screen, rainforest theme
 
 import math
 import random
 import time
 import tkinter as tk
 from tkinter import messagebox
+from tkinter import font as tkfont
+
+
+# Same rainforest palette as Welcome.py
+BG_COLOR = "#0d1f1a"
+PANEL = "#143028"
+TEXT_MAIN = "#e8f5e9"
+TEXT_SECONDARY = "#a8d5c0"
+ACCENT = "#7dcea0"
+DIM = "#5d8a76"
+EMPTY_SEGMENT = "#22443a"
+WARN_COLOR = "#ffb74d"
+CRIT_COLOR = "#e57373"
+
+# Futuristic fonts, tried in order. The first one installed is used.
+# (Orbitron is the best sci-fi look: free at fonts.google.com/specimen/Orbitron)
+FONT_CHOICES = [
+    "Orbitron", "Bahnschrift", "Eurostile", "Agency FB",
+    "Consolas", "DejaVu Sans Mono", "Menlo", "Helvetica",
+]
+
+
+def pick_font(root):
+    available = set(tkfont.families(root))
+    for name in FONT_CHOICES:
+        if name in available:
+            return name
+    return "Helvetica"
 
 
 PRETEND_STATIONS = [
@@ -74,6 +102,22 @@ class GasolineScreen:
         self.fuel_label = None
         self.status_label = None
         self.info_labels = {}
+
+        # Display scaling (set in show_popup)
+        self.S = 1.0
+        self.family = "Helvetica"
+        self.gauge_w = 560
+        self.gauge_h = 110
+
+    # ==========================================
+    # SCALING HELPERS
+    # ==========================================
+
+    def _font(self, px, weight="normal"):
+        return (self.family, -max(8, int(px * self.S)), weight)
+
+    def _sp(self, px):
+        return int(px * self.S)
 
     # ==========================================
     # FUEL & COST CALCULATIONS
@@ -157,52 +201,51 @@ class GasolineScreen:
         self.update_station_display()
 
     # ==========================================
-    # LITTLE ICON DRAWINGS
+    # LITTLE ICON DRAWINGS (drawn on a 24x24 grid, then scaled up)
     # ==========================================
 
     def _draw_small_icon(self, canvas, icon_type):
         canvas.delete("all")
+        main = ACCENT
+        soft = TEXT_SECONDARY
+
         if icon_type == "fuel":
             # Fuel droplet
-            canvas.create_oval(7, 8, 17, 18, fill="#44ff88", outline="")
-            canvas.create_polygon(7, 12, 12, 3, 17, 12, fill="#44ff88", outline="")
+            canvas.create_oval(7, 8, 17, 18, fill=main, outline="")
+            canvas.create_polygon(7, 12, 12, 3, 17, 12, fill=main, outline="")
         elif icon_type == "range":
             # Forward arrow
-            canvas.create_line(3, 11, 17, 11, fill="#66b3ff", width=2)
-            canvas.create_polygon(13, 6, 20, 11, 13, 16, fill="#66b3ff", outline="")
+            canvas.create_line(3, 11, 17, 11, fill=main, width=2)
+            canvas.create_polygon(13, 6, 20, 11, 13, 16, fill=main, outline="")
         elif icon_type == "mpg":
             # Mini gauge arc + needle
-            canvas.create_arc(3, 4, 21, 22, start=0, extent=180, style="arc", outline="#ffaa00", width=2)
-            canvas.create_line(12, 13, 17, 8, fill="#ffaa00", width=2)
+            canvas.create_arc(3, 4, 21, 22, start=0, extent=180, style="arc", outline=main, width=2)
+            canvas.create_line(12, 13, 17, 8, fill=main, width=2)
         elif icon_type == "side":
             # Left/right tank indicator
-            canvas.create_rectangle(7, 6, 17, 18, outline="#cccccc", width=2)
+            canvas.create_rectangle(7, 6, 17, 18, outline=soft, width=2)
             if self.fill_side == "Right":
-                canvas.create_polygon(18, 9, 22, 12, 18, 15, fill="#44ff88", outline="")
+                canvas.create_polygon(18, 9, 22, 12, 18, 15, fill=main, outline="")
             else:
-                canvas.create_polygon(6, 9, 2, 12, 6, 15, fill="#44ff88", outline="")
-        elif icon_type == "cost_mile":
+                canvas.create_polygon(6, 9, 2, 12, 6, 15, fill=main, outline="")
+        elif icon_type in ("cost_mile", "price"):
             # Coin / dollar tag
-            canvas.create_oval(4, 4, 20, 20, outline="#ffd166", width=2)
-            canvas.create_text(12, 12, text="$", fill="#ffd166", font=("Helvetica", 9, "bold"))
+            canvas.create_oval(4, 4, 20, 20, outline=main, width=2)
+            canvas.create_text(12, 12, text="$", fill=main, font=self._font(20, "bold"))
         elif icon_type == "cost_fill":
             # Plus badge for topping off tank
-            canvas.create_rectangle(4, 4, 20, 20, outline="#44ff88", width=2)
-            canvas.create_line(12, 7, 12, 17, fill="#44ff88", width=2)
-            canvas.create_line(7, 12, 17, 12, fill="#44ff88", width=2)
+            canvas.create_rectangle(4, 4, 20, 20, outline=main, width=2)
+            canvas.create_line(12, 7, 12, 17, fill=main, width=2)
+            canvas.create_line(7, 12, 17, 12, fill=main, width=2)
         elif icon_type == "station":
             # Location pin
-            canvas.create_oval(6, 3, 18, 15, fill="#ff6b6b", outline="")
-            canvas.create_polygon(7, 13, 12, 21, 17, 13, fill="#ff6b6b", outline="")
+            canvas.create_oval(6, 3, 18, 15, fill=main, outline="")
+            canvas.create_polygon(7, 13, 12, 21, 17, 13, fill=main, outline="")
         elif icon_type == "distance":
             # Distance dots
-            canvas.create_oval(4, 10, 8, 14, fill="#66b3ff", outline="")
-            canvas.create_line(8, 12, 16, 12, fill="#aaaaaa", width=2)
-            canvas.create_oval(16, 10, 20, 14, fill="#44ff88", outline="")
-        elif icon_type == "price":
-            # Price tag
-            canvas.create_oval(4, 4, 20, 20, outline="#ffd166", width=2)
-            canvas.create_text(12, 12, text="$", fill="#ffd166", font=("Helvetica", 9, "bold"))
+            canvas.create_oval(4, 10, 8, 14, fill=soft, outline="")
+            canvas.create_line(8, 12, 16, 12, fill=DIM, width=2)
+            canvas.create_oval(16, 10, 20, 14, fill=main, outline="")
 
     # ==========================================
     # FUEL GAUGE & CONTROLS
@@ -224,27 +267,39 @@ class GasolineScreen:
         percent = self.fuel_percent()
 
         if percent <= 10.0:
-            color = "#ff3333"
+            color = CRIT_COLOR
         elif percent <= 20.0:
-            color = "#ffaa00"
+            color = WARN_COLOR
         else:
-            color = "#44ff88"
+            color = ACCENT
 
         self.fuel_label.config(text=f"{percent:.1f}%", fg=color)
 
+        # Segmented futuristic bar
+        gw = self.gauge_w
+        bar_h = self._sp(60)
+        segments = 24
+        gap = self._sp(4)
+        seg_w = (gw - gap * (segments - 1)) / segments
+        filled = math.ceil(percent / 100.0 * segments - 0.001) if percent > 0 else 0
+
         self.canvas.delete("all")
-        self.canvas.create_rectangle(0, 8, 420, 30, fill="#333333", outline="")
+        for i in range(segments):
+            x0 = i * (seg_w + gap)
+            self.canvas.create_rectangle(
+                x0, 0, x0 + seg_w, bar_h,
+                fill=color if i < filled else EMPTY_SEGMENT,
+                outline="",
+            )
 
-        fill_width = 420.0 * (percent / 100.0)
-        if fill_width > 0:
-            self.canvas.create_rectangle(0, 8, fill_width, 30, fill=color, outline="")
-
+        label_y = bar_h + self._sp(30)
         self.canvas.create_text(
-            210,
-            48,
-            text="EMPTY                                      FULL",
-            fill="#aaaaaa",
-            font=("Helvetica", 9),
+            0, label_y, text="EMPTY", anchor="w",
+            fill=DIM, font=self._font(22, "bold"),
+        )
+        self.canvas.create_text(
+            gw, label_y, text="FULL", anchor="e",
+            fill=DIM, font=self._font(22, "bold"),
         )
 
     # ==========================================
@@ -259,7 +314,7 @@ class GasolineScreen:
         side_arrow = "->" if self.fill_side == "Right" else "<-"
 
         values = {
-            "Fuel Level": f"{self.current_fuel:.2f} / {self.tank_capacity:.1f} gallons",
+            "Fuel Level": f"{self.current_fuel:.2f} / {self.tank_capacity:.1f} gal",
             "Miles to Empty": f"{self.miles_to_empty():.0f} miles",
             "Average MPG": f"{self.mpg:.1f} MPG",
             "Fill-up Side": f"{self.fill_side} ({side_arrow})",
@@ -272,11 +327,11 @@ class GasolineScreen:
                 self.info_labels[name].config(text=value)
 
         if percent <= 10.0:
-            self.status_label.config(text="CRITICAL FUEL LEVEL", fg="#ff3333")
+            self.status_label.config(text="CRITICAL FUEL LEVEL", fg=CRIT_COLOR)
         elif percent <= 20.0:
-            self.status_label.config(text="LOW FUEL - REFUEL SOON", fg="#ffaa00")
+            self.status_label.config(text="LOW FUEL - REFUEL SOON", fg=WARN_COLOR)
         else:
-            self.status_label.config(text="FUEL LEVEL NORMAL", fg="#44ff88")
+            self.status_label.config(text="FUEL LEVEL NORMAL", fg=ACCENT)
 
     def update_station_display(self):
         if "Station Name" in self.info_labels:
@@ -285,7 +340,7 @@ class GasolineScreen:
             self.info_labels["Station Distance"].config(text=self.station_distance)
         if "Station Price" in self.info_labels:
             self.info_labels["Station Price"].config(
-                text=f"${self.station_price:.2f} / gallon"
+                text=f"${self.station_price:.2f} / gal"
             )
 
     # ==========================================
@@ -358,91 +413,166 @@ class GasolineScreen:
         self.root = root
         self.last_update = time.monotonic()
 
-        # Full screen (ESC closes this window only)
+        # Full screen (ESC or HOME closes this window only)
         root.title("Car Fuel Screen (Simulated)")
-        root.configure(bg="#121212")
+        root.configure(bg=BG_COLOR)
         root.attributes("-fullscreen", True)
         root.bind("<Escape>", lambda event: root.destroy())
 
-        # Content is centered on the full screen
-        main = tk.Frame(root, bg="#121212", padx=25, pady=12)
-        main.pack(expand=True)
+        # Scale everything to the screen (designed for a 1080 px tall screen)
+        self.S = max(0.7, min(2.0, root.winfo_screenheight() / 1080))
+        self.family = pick_font(root)
+        self.gauge_w = self._sp(560)
+        self.gauge_h = self._sp(110)
+        sp = self._sp
+        font = self._font
+
+        # ---- Header ----
+        header = tk.Frame(root, bg=BG_COLOR)
+        header.pack(fill="x", pady=(sp(30), sp(5)))
 
         tk.Label(
-            main,
-            text="GASOLINE DASHBOARD",
-            font=("Helvetica", 22, "bold"),
-            fg="white",
-            bg="#121212",
-        ).pack(pady=8)
+            header,
+            text="F U E L   D A S H B O A R D",
+            font=font(50, "bold"),
+            fg=TEXT_MAIN,
+            bg=BG_COLOR,
+        ).pack()
+        tk.Frame(header, bg=ACCENT, height=2, width=sp(800)).pack(pady=sp(12))
+
+        # ---- Buttons (packed before the body so they never get pushed off) ----
+        button_frame = tk.Frame(root, bg=BG_COLOR)
+        button_frame.pack(side="bottom", pady=sp(25))
+
+        def make_button(text, bg, active_bg, command):
+            tk.Button(
+                button_frame,
+                text=text,
+                font=font(24, "bold"),
+                bg=bg,
+                fg="white",
+                activebackground=active_bg,
+                activeforeground="white",
+                relief="flat",
+                padx=sp(30),
+                pady=sp(14),
+                cursor="hand2",
+                command=command,
+            ).pack(side="left", padx=sp(12))
+
+        make_button(
+            "FORCE STATION SCAN", "#1a6b4f", "#145a42",
+            lambda: self.refresh_pretend_station(force=True),
+        )
+        make_button("REFUEL TANK", "#2e7d32", "#256628", self.refuel_tank)
+        make_button("⌂  HOME", "#143028", "#1d4538", root.destroy)
+
+        # ---- Two panel body ----
+        body = tk.Frame(root, bg=BG_COLOR)
+        body.pack(expand=True, fill="both", padx=sp(60), pady=sp(5))
+        body.rowconfigure(0, weight=1)
+        body.columnconfigure(0, weight=2, uniform="cols")
+        body.columnconfigure(1, weight=3, uniform="cols")
+
+        left = tk.Frame(
+            body, bg=PANEL, highlightbackground=ACCENT, highlightthickness=2
+        )
+        left.grid(row=0, column=0, sticky="nsew", padx=sp(15), pady=sp(10))
+
+        right = tk.Frame(
+            body, bg=PANEL, highlightbackground=ACCENT, highlightthickness=2
+        )
+        right.grid(row=0, column=1, sticky="nsew", padx=sp(15), pady=sp(10))
+
+        # ---- Left panel: big percentage + gauge ----
+        left_inner = tk.Frame(left, bg=PANEL)
+        left_inner.pack(expand=True)
+
+        tk.Label(
+            left_inner,
+            text="F U E L   L E V E L",
+            font=font(28, "bold"),
+            fg=TEXT_SECONDARY,
+            bg=PANEL,
+        ).pack(pady=(0, sp(10)))
 
         self.fuel_label = tk.Label(
-            main, text="", font=("Helvetica", 44, "bold"), bg="#121212"
+            left_inner, text="", font=font(170, "bold"), bg=PANEL
         )
-        self.fuel_label.pack()
+        self.fuel_label.pack(pady=sp(10))
 
         self.canvas = tk.Canvas(
-            main, width=420, height=60, bg="#121212", highlightthickness=0
+            left_inner,
+            width=self.gauge_w,
+            height=self.gauge_h,
+            bg=PANEL,
+            highlightthickness=0,
         )
-        self.canvas.pack(pady=5)
+        self.canvas.pack(pady=sp(10))
 
         self.status_label = tk.Label(
-            main,
+            left_inner,
             text="FUEL LEVEL NORMAL",
-            font=("Helvetica", 13, "bold"),
-            bg="#121212",
-            fg="#44ff88",
+            font=font(34, "bold"),
+            bg=PANEL,
+            fg=ACCENT,
         )
-        self.status_label.pack(pady=5)
+        self.status_label.pack(pady=(sp(15), 0))
 
-        tk.Frame(main, bg="#444444", height=2).pack(fill="x", pady=10)
+        # ---- Right panel: information ----
+        right_inner = tk.Frame(right, bg=PANEL)
+        right_inner.pack(expand=True, fill="x", padx=sp(35))
 
-        tk.Label(
-            main,
-            text="VEHICLE INFORMATION",
-            font=("Helvetica", 14, "bold"),
-            fg="white",
-            bg="#121212",
-        ).pack(anchor="w", pady=4)
+        def add_section(title):
+            tk.Label(
+                right_inner,
+                text=title,
+                font=font(30, "bold"),
+                fg=ACCENT,
+                bg=PANEL,
+            ).pack(anchor="w", pady=(sp(8), sp(4)))
+            tk.Frame(right_inner, bg=DIM, height=2).pack(fill="x", pady=(0, sp(8)))
 
-        info = tk.Frame(main, bg="#121212")
-        info.pack(fill="x")
+        icon_px = sp(40)
+        icon_scale = icon_px / 24.0
 
         def add_visual_row(icon_type, name, value):
-            row = tk.Frame(info, bg="#121212")
-            row.pack(fill="x", pady=4)
+            row = tk.Frame(right_inner, bg=PANEL)
+            row.pack(fill="x", pady=sp(5))
 
             icon_canvas = tk.Canvas(
                 row,
-                width=24,
-                height=24,
-                bg="#121212",
+                width=icon_px,
+                height=icon_px,
+                bg=PANEL,
                 highlightthickness=0,
             )
-            icon_canvas.pack(side="left", padx=(0, 8))
+            icon_canvas.pack(side="left", padx=(0, sp(14)))
             self._draw_small_icon(icon_canvas, icon_type)
+            icon_canvas.scale("all", 0, 0, icon_scale, icon_scale)
 
             tk.Label(
                 row,
-                text=name,
-                font=("Helvetica", 11),
-                fg="#aaaaaa",
-                bg="#121212",
-                width=17,
+                text=name.upper(),
+                font=font(22),
+                fg=TEXT_SECONDARY,
+                bg=PANEL,
+                width=16,
                 anchor="w",
             ).pack(side="left")
 
             value_label = tk.Label(
                 row,
                 text=value,
-                font=("Helvetica", 11, "bold"),
-                fg="white",
-                bg="#121212",
+                font=font(26, "bold"),
+                fg=TEXT_MAIN,
+                bg=PANEL,
                 anchor="w",
             )
             value_label.pack(side="left")
             self.info_labels[name] = value_label
 
+        add_section("VEHICLE INFORMATION")
         add_visual_row("fuel", "Fuel Level", "")
         add_visual_row("range", "Miles to Empty", "")
         add_visual_row("mpg", "Average MPG", "")
@@ -450,61 +580,10 @@ class GasolineScreen:
         add_visual_row("cost_mile", "Cost Per Mile", "")
         add_visual_row("cost_fill", "Cost to Fill", "")
 
-        tk.Frame(main, bg="#444444", height=2).pack(fill="x", pady=10)
-
-        tk.Label(
-            main,
-            text="NEAREST GAS STATION",
-            font=("Helvetica", 14, "bold"),
-            fg="white",
-            bg="#121212",
-        ).pack(anchor="w", pady=4)
-
+        add_section("NEAREST GAS STATION")
         add_visual_row("station", "Station Name", "Scanning...")
         add_visual_row("distance", "Station Distance", "--")
-        add_visual_row("price", "Station Price", f"${self.station_price:.2f} / gallon")
-
-        button_frame = tk.Frame(main, bg="#121212")
-        button_frame.pack(pady=14)
-
-        tk.Button(
-            button_frame,
-            text="FORCE STATION SCAN",
-            font=("Helvetica", 10, "bold"),
-            bg="#167c50",
-            fg="white",
-            activebackground="#229966",
-            relief="flat",
-            padx=12,
-            pady=6,
-            command=lambda: self.refresh_pretend_station(force=True),
-        ).pack(side="left", padx=6)
-
-        tk.Button(
-            button_frame,
-            text="REFUEL TANK",
-            font=("Helvetica", 10, "bold"),
-            bg="#2b4c7e",
-            fg="white",
-            activebackground="#3a65a6",
-            relief="flat",
-            padx=12,
-            pady=6,
-            command=self.refuel_tank,
-        ).pack(side="left", padx=6)
-
-        tk.Button(
-            button_frame,
-            text="⌂  HOME",
-            font=("Helvetica", 10, "bold"),
-            bg="#7e2b2b",
-            fg="white",
-            activebackground="#a63a3a",
-            relief="flat",
-            padx=12,
-            pady=6,
-            command=root.destroy,
-        ).pack(side="left", padx=6)
+        add_visual_row("price", "Station Price", f"${self.station_price:.2f} / gal")
 
         self.update_gauge()
         self.update_information()

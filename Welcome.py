@@ -1,9 +1,31 @@
 import tkinter as tk
 from tkinter import ttk
+from tkinter import font as tkfont
 from datetime import datetime
 
 # Opens the fuel dashboard from Fuel.py
 from Fuel import open_fuel_screen
+
+
+# Futuristic fonts, tried in order. The first one installed is used.
+# (Orbitron is the best sci-fi look: free at fonts.google.com/specimen/Orbitron)
+FONT_CHOICES = [
+    "Orbitron", "Bahnschrift", "Eurostile", "Agency FB",
+    "Consolas", "DejaVu Sans Mono", "Menlo", "Helvetica",
+]
+
+
+def pick_font(root):
+    available = set(tkfont.families(root))
+    for name in FONT_CHOICES:
+        if name in available:
+            return name
+    return "Helvetica"
+
+
+def spaced(text):
+    """Letter-spaced text for a techy heading look."""
+    return "  ".join(" ".join(word) for word in text.split(" "))
 
 
 def create_welcome_screen():
@@ -15,9 +37,11 @@ def create_welcome_screen():
 
     # Rainforest color palette
     BG_COLOR = "#0d1f1a"
+    PANEL = "#143028"
     TEXT_MAIN = "#e8f5e9"
     TEXT_SECONDARY = "#a8d5c0"
     ACCENT = "#7dcea0"
+    DIM = "#5d8a76"
 
     root.configure(bg=BG_COLOR)
     root.bind("<Escape>", lambda event: root.destroy())
@@ -28,6 +52,26 @@ def create_welcome_screen():
         ),
     )
 
+    # Scale everything to the screen (designed for a 1080 px tall screen)
+    S = max(0.7, min(2.0, root.winfo_screenheight() / 1080))
+    FAMILY = pick_font(root)
+
+    def font(px, weight="normal"):
+        return (FAMILY, -max(8, int(px * S)), weight)
+
+    def sp(px):
+        return int(px * S)
+
+    # Exit hint is packed first so it always stays visible at the bottom
+    exit_hint = tk.Label(
+        root,
+        text="PRESS ESC TO EXIT",
+        font=font(20),
+        fg=DIM,
+        bg=BG_COLOR
+    )
+    exit_hint.pack(side="bottom", pady=sp(20))
+
     # ======================
     # STARTUP SCREEN
     # ======================
@@ -36,38 +80,38 @@ def create_welcome_screen():
 
     tk.Label(
         startup_frame,
-        text="Initializing Systems",
-        font=("Helvetica", 32, "bold"),
+        text=spaced("INITIALIZING SYSTEMS"),
+        font=font(60, "bold"),
         fg=TEXT_MAIN,
         bg=BG_COLOR
-    ).pack(pady=(80, 20))
+    ).pack(pady=(sp(40), sp(30)))
 
     status_label = tk.Label(
         startup_frame,
         text="Checking sensors...",
-        font=("Helvetica", 18),
+        font=font(38),
         fg=TEXT_SECONDARY,
         bg=BG_COLOR
     )
-    status_label.pack(pady=15)
+    status_label.pack(pady=sp(15))
 
     progress_label = tk.Label(
         startup_frame,
         text="",
-        font=("Helvetica", 14),
+        font=font(28),
         fg=ACCENT,
         bg=BG_COLOR
     )
-    progress_label.pack(pady=10)
+    progress_label.pack(pady=sp(10))
 
     style = ttk.Style()
     style.theme_use("clam")
     style.configure(
         "Green.Horizontal.TProgressbar",
-        troughcolor="#143028",
+        troughcolor=PANEL,
         background=ACCENT,
-        thickness=18,
-        bordercolor="#143028",
+        thickness=sp(30),
+        bordercolor=PANEL,
         lightcolor=ACCENT,
         darkcolor=ACCENT
     )
@@ -76,16 +120,16 @@ def create_welcome_screen():
         startup_frame,
         style="Green.Horizontal.TProgressbar",
         orient="horizontal",
-        length=450,
+        length=sp(900),
         mode="determinate",
         maximum=100
     )
-    loading_bar.pack(pady=25)
+    loading_bar.pack(pady=sp(30))
 
     loading_percentage = tk.Label(
         startup_frame,
         text="0%",
-        font=("Helvetica", 14, "bold"),
+        font=font(34, "bold"),
         fg=ACCENT,
         bg=BG_COLOR
     )
@@ -96,21 +140,29 @@ def create_welcome_screen():
     # ======================
     welcome_frame = tk.Frame(root, bg=BG_COLOR)
 
+    tk.Label(
+        welcome_frame,
+        text="●  SYSTEMS ONLINE",
+        font=font(22, "bold"),
+        fg=ACCENT,
+        bg=BG_COLOR
+    ).pack(pady=(0, sp(10)))
+
     welcome_title = tk.Label(
         welcome_frame,
         text="Hi Nick",
-        font=("Helvetica", 48, "bold"),
+        font=font(130, "bold"),
         fg=TEXT_MAIN,
         bg=BG_COLOR
     )
-    welcome_title.pack(pady=(40, 5))
+    welcome_title.pack(pady=(sp(10), sp(5)))
 
     change_frame = tk.Frame(welcome_frame, bg=BG_COLOR)
-    change_frame.pack(pady=(0, 15))
+    change_frame.pack(pady=(0, sp(15)))
 
     def show_name_entry():
         change_button.pack_forget()
-        name_entry.pack(side="left", padx=(0, 8))
+        name_entry.pack(side="left", padx=(0, sp(10)))
         confirm_button.pack(side="left")
         name_entry.focus()
 
@@ -118,6 +170,7 @@ def create_welcome_screen():
         new_name = name_entry.get().strip()
         if new_name:
             welcome_title.config(text=f"Hi {new_name}")
+            change_button.config(text=f"Not {new_name}?")
 
         name_entry.pack_forget()
         confirm_button.pack_forget()
@@ -126,8 +179,8 @@ def create_welcome_screen():
     change_button = tk.Button(
         change_frame,
         text="Not Nick?",
-        font=("Helvetica", 11),
-        fg="#5d8a76",
+        font=font(24),
+        fg=DIM,
         bg=BG_COLOR,
         activebackground=BG_COLOR,
         activeforeground=ACCENT,
@@ -140,57 +193,60 @@ def create_welcome_screen():
 
     name_entry = tk.Entry(
         change_frame,
-        font=("Helvetica", 14),
+        font=font(30),
         width=14,
         justify="center",
-        bg="#143028",
+        bg=PANEL,
         fg=TEXT_MAIN,
         insertbackground=TEXT_MAIN,
         relief="flat"
     )
+    name_entry.bind("<Return>", lambda event: update_name())
 
     confirm_button = tk.Button(
         change_frame,
         text="✓",
-        font=("Helvetica", 12, "bold"),
+        font=font(28, "bold"),
         fg=TEXT_MAIN,
         bg="#1a6b4f",
         activebackground="#145a42",
         relief="flat",
-        padx=8,
+        padx=sp(14),
         command=update_name
     )
 
-    tk.Label(
-        welcome_frame,
-        text="Welcome Aboard",
-        font=("Helvetica", 22),
-        fg=ACCENT,
-        bg=BG_COLOR
-    ).pack(pady=(0, 8))
+    tk.Frame(welcome_frame, bg=ACCENT, height=2, width=sp(700)).pack(pady=sp(15))
 
     tk.Label(
         welcome_frame,
-        text="Drive Safe",
-        font=("Helvetica", 18),
+        text=spaced("WELCOME ABOARD"),
+        font=font(48, "bold"),
+        fg=ACCENT,
+        bg=BG_COLOR
+    ).pack(pady=(sp(5), sp(8)))
+
+    tk.Label(
+        welcome_frame,
+        text=spaced("DRIVE SAFE"),
+        font=font(34),
         fg=TEXT_SECONDARY,
         bg=BG_COLOR
-    ).pack(pady=(0, 20))
+    ).pack(pady=(0, sp(20)))
 
     # ======================
     # SEATBELT SECTION
     # ======================
     seatbelt_frame = tk.Frame(welcome_frame, bg=BG_COLOR)
-    seatbelt_frame.pack(pady=15)
+    seatbelt_frame.pack(pady=sp(15))
 
     seatbelt_status = tk.Label(
         seatbelt_frame,
-        text="Seatbelt: Not Fastened",
-        font=("Helvetica", 18, "bold"),
+        text="SEATBELT: NOT FASTENED",
+        font=font(38, "bold"),
         fg="#e57373",
         bg=BG_COLOR
     )
-    seatbelt_status.pack(pady=5)
+    seatbelt_status.pack(pady=sp(5))
 
     seatbelt_on = tk.BooleanVar(value=False)
 
@@ -198,38 +254,39 @@ def create_welcome_screen():
         if seatbelt_on.get():
             seatbelt_on.set(False)
             seatbelt_status.config(
-                text="Seatbelt: Not Fastened",
+                text="SEATBELT: NOT FASTENED",
                 fg="#e57373"
             )
             seatbelt_button.config(
-                text="Fasten Seatbelt",
+                text="FASTEN SEATBELT",
                 bg="#c62828"
             )
         else:
             seatbelt_on.set(True)
             seatbelt_status.config(
-                text="Seatbelt: Fastened ✓",
+                text="SEATBELT: FASTENED ✓",
                 fg="#81c784"
             )
             seatbelt_button.config(
-                text="Unfasten Seatbelt",
+                text="UNFASTEN SEATBELT",
                 bg="#2e7d32"
             )
 
     seatbelt_button = tk.Button(
         seatbelt_frame,
-        text="Fasten Seatbelt",
-        font=("Helvetica", 14, "bold"),
+        text="FASTEN SEATBELT",
+        font=font(28, "bold"),
         bg="#c62828",
         fg="white",
         activebackground="#b71c1c",
         activeforeground="white",
         relief="flat",
-        padx=20,
-        pady=6,
+        padx=sp(40),
+        pady=sp(12),
+        cursor="hand2",
         command=toggle_seatbelt
     )
-    seatbelt_button.pack(pady=10)
+    seatbelt_button.pack(pady=sp(12))
 
     # ======================
     # FUEL DASHBOARD BUTTON
@@ -246,19 +303,19 @@ def create_welcome_screen():
 
     fuel_button = tk.Button(
         welcome_frame,
-        text="⛽  Fuel Dashboard",
-        font=("Helvetica", 16, "bold"),
+        text="⛽  FUEL DASHBOARD",
+        font=font(32, "bold"),
         fg="white",
         bg="#1a6b4f",
         activebackground="#145a42",
         activeforeground="white",
         relief="flat",
-        padx=25,
-        pady=12,
+        padx=sp(50),
+        pady=sp(18),
         cursor="hand2",
         command=launch_fuel_dashboard
     )
-    fuel_button.pack(pady=12)
+    fuel_button.pack(pady=sp(15))
 
     # ======================
     # LIVE CLOCK
@@ -266,27 +323,18 @@ def create_welcome_screen():
     time_label = tk.Label(
         welcome_frame,
         text="",
-        font=("Helvetica", 18),
+        font=font(34),
         fg=TEXT_SECONDARY,
         bg=BG_COLOR
     )
-    time_label.pack(pady=20)
+    time_label.pack(pady=sp(20))
 
     def update_time():
         current_time = datetime.now().strftime(
             "%A, %B %d  •  %I:%M:%S %p"
-        )
+        ).upper()
         time_label.config(text=current_time)
         root.after(1000, update_time)
-
-    exit_hint = tk.Label(
-        root,
-        text="Press ESC to exit",
-        font=("Helvetica", 11),
-        fg="#5d8a76",
-        bg=BG_COLOR
-    )
-    exit_hint.pack(side="bottom", pady=15)
 
     # ======================
     # STARTUP SEQUENCE
