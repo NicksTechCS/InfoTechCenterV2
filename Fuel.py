@@ -1,4 +1,4 @@
-# gasoline_screen_gui.py
+# Fuel.py
 # Simulated car gasoline dashboard with custom little icons (no GPS readout)
 
 import math
@@ -322,6 +322,7 @@ class GasolineScreen:
         self.update_information()
         self.refresh_pretend_station(force=False)
 
+        # parent=self.root keeps the warning in front of the full screen window
         if percent <= 20.0 and not self.low_alert_shown:
             self.low_alert_shown = True
             messagebox.showwarning(
@@ -329,6 +330,7 @@ class GasolineScreen:
                 "Your fuel level is getting low!\n\n"
                 f"Remaining: {self.current_fuel:.2f} gallons\n"
                 f"Miles remaining: {self.miles_to_empty():.0f}",
+                parent=self.root,
             )
 
         if percent <= 10.0 and not self.critical_alert_shown:
@@ -338,6 +340,7 @@ class GasolineScreen:
                 "CRITICAL FUEL LEVEL!\n\n"
                 "Please plan to refuel soon.\n"
                 f"Remaining: {self.current_fuel:.2f} gallons",
+                parent=self.root,
             )
 
         try:
@@ -355,19 +358,15 @@ class GasolineScreen:
         self.root = root
         self.last_update = time.monotonic()
 
-        width, height = 600, 780
+        # Full screen (ESC closes this window only)
         root.title("Car Fuel Screen (Simulated)")
-        root.geometry(f"{width}x{height}")
         root.configure(bg="#121212")
-        root.resizable(False, False)
+        root.attributes("-fullscreen", True)
+        root.bind("<Escape>", lambda event: root.destroy())
 
-        root.update_idletasks()
-        x = (root.winfo_screenwidth() - width) // 2
-        y = (root.winfo_screenheight() - height) // 2
-        root.geometry(f"+{max(0, x)}+{max(0, y)}")
-
+        # Content is centered on the full screen
         main = tk.Frame(root, bg="#121212", padx=25, pady=12)
-        main.pack(fill="both", expand=True)
+        main.pack(expand=True)
 
         tk.Label(
             main,
@@ -494,13 +493,25 @@ class GasolineScreen:
             command=self.refuel_tank,
         ).pack(side="left", padx=6)
 
+        tk.Button(
+            button_frame,
+            text="CLOSE (ESC)",
+            font=("Helvetica", 10, "bold"),
+            bg="#7e2b2b",
+            fg="white",
+            activebackground="#a63a3a",
+            relief="flat",
+            padx=12,
+            pady=6,
+            command=root.destroy,
+        ).pack(side="left", padx=6)
+
         self.update_gauge()
         self.update_information()
         self.refresh_pretend_station(force=True)
 
         root.lift()
-        root.attributes("-topmost", True)
-        root.after(200, lambda: root.attributes("-topmost", False))
+        root.focus_force()
         self.root.after(1000, self.simulate_fuel)
         if self.parent is None:
             root.mainloop()
@@ -517,6 +528,7 @@ if __name__ == "__main__":
         speed_mph=35.0,
     )
     car.show_popup()
+
 
 # Function called by the Fuel button in Welcome.py.
 def open_fuel_screen(parent):
