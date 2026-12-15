@@ -495,7 +495,7 @@ class GasolineScreen:
 
         tk.Button(
             button_frame,
-            text="CLOSE (ESC)",
+            text="⌂  HOME",
             font=("Helvetica", 10, "bold"),
             bg="#7e2b2b",
             fg="white",
