@@ -516,34 +516,39 @@ class GasolineScreen:
         sp = self._sp
         font = self._font
 
-        # ---- Header ----
+        # ---- Header: title in the middle, balance in its own top right column ----
         header = tk.Frame(root, bg=BG_COLOR)
-        header.pack(fill="x", pady=(sp(30), sp(5)))
+        header.pack(fill="x", padx=sp(30), pady=(sp(25), sp(5)))
+        header.columnconfigure(0, weight=1, uniform="hdr")
+        header.columnconfigure(1, weight=0)
+        header.columnconfigure(2, weight=1, uniform="hdr")
+
+        title_block = tk.Frame(header, bg=BG_COLOR)
+        title_block.grid(row=0, column=1, sticky="n")
 
         tk.Label(
-            header,
+            title_block,
             text="F U E L   D A S H B O A R D",
-            font=font(50, "bold"),
+            font=font(46, "bold"),
             fg=TEXT_MAIN,
             bg=BG_COLOR,
         ).pack()
-        tk.Frame(header, bg=ACCENT, height=2, width=sp(800)).pack(pady=sp(12))
+        tk.Frame(title_block, bg=ACCENT, height=2, width=sp(700)).pack(pady=sp(10))
 
-        # ---- Balance (top right corner) ----
         balance_box = tk.Frame(
-            root,
+            header,
             bg=PANEL,
             highlightbackground=ACCENT,
             highlightthickness=2,
-            padx=sp(22),
-            pady=sp(10),
+            padx=sp(20),
+            pady=sp(8),
         )
-        balance_box.place(relx=1.0, x=-sp(30), y=sp(25), anchor="ne")
+        balance_box.grid(row=0, column=2, sticky="ne")
 
         tk.Label(
             balance_box,
             text="B A L A N C E",
-            font=font(18, "bold"),
+            font=font(16, "bold"),
             fg=TEXT_SECONDARY,
             bg=PANEL,
         ).pack(anchor="e")
@@ -551,14 +556,21 @@ class GasolineScreen:
         self.balance_label = tk.Label(
             balance_box,
             text=f"${self.balance:,.2f}",
-            font=font(40, "bold"),
+            font=font(34, "bold"),
             fg=ACCENT,
             bg=PANEL,
         )
         self.balance_label.pack(anchor="e")
 
+        # Wraps onto a second line instead of stretching the box sideways
         self.receipt_label = tk.Label(
-            balance_box, text="", font=font(16), fg=DIM, bg=PANEL
+            balance_box,
+            text="",
+            font=font(15),
+            fg=DIM,
+            bg=PANEL,
+            wraplength=sp(280),
+            justify="right",
         )
         self.receipt_label.pack(anchor="e")
 
