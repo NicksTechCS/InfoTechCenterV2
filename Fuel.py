@@ -37,14 +37,14 @@ def pick_font(root):
 
 
 PRETEND_STATIONS = [
-    {"name": "Speedway #4102", "lat": 42.9685, "lon": -85.6610, "price": 3.49},
-    {"name": "Meijer Express", "lat": 42.9560, "lon": -85.6750, "price": 3.39},
-    {"name": "Shell Station", "lat": 42.9740, "lon": -85.6540, "price": 3.59},
-    {"name": "Marathon Gas", "lat": 42.9510, "lon": -85.6590, "price": 3.45},
-    {"name": "BP Connect", "lat": 42.9810, "lon": -85.6790, "price": 3.64},
-    {"name": "Costco Gas", "lat": 42.9450, "lon": -85.6700, "price": 3.29},
-    {"name": "Sunoco", "lat": 42.9700, "lon": -85.6850, "price": 3.55},
-    {"name": "Circle K", "lat": 42.9620, "lon": -85.6520, "price": 3.52},
+    {"name": "Speedway #4102", "lat": 42.9685, "lon": -85.6610, "price": 2.59},
+    {"name": "Meijer Express", "lat": 42.9560, "lon": -85.6750, "price": 2.49},
+    {"name": "Shell Station", "lat": 42.9740, "lon": -85.6540, "price": 2.69},
+    {"name": "Marathon Gas", "lat": 42.9510, "lon": -85.6590, "price": 2.55},
+    {"name": "BP Connect", "lat": 42.9810, "lon": -85.6790, "price": 2.65},
+    {"name": "Costco Gas", "lat": 42.9450, "lon": -85.6700, "price": 2.29},
+    {"name": "Sunoco", "lat": 42.9700, "lon": -85.6850, "price": 2.62},
+    {"name": "Circle K", "lat": 42.9620, "lon": -85.6520, "price": 2.58},
 ]
 
 
@@ -60,6 +60,7 @@ class GasolineScreen:
         start_lon=-85.6681,
         speed_mph=35.0,
         sim_speed_multiplier=12.0,
+        start_balance=2500.0,
         parent=None,
     ):
         if tank_capacity <= 0:
@@ -98,7 +99,10 @@ class GasolineScreen:
         self.critical_alert_shown = False
 
         # Simulated gasoline price
-        self.gas_price = 3.49
+        self.gas_price = 2.59
+
+        # Money available to buy fuel
+        self.balance = max(0.0, float(start_balance))
 
         # Nearby gas station information
         self.station_name = "Scanning..."
@@ -115,6 +119,8 @@ class GasolineScreen:
         self.fuel_label = None
         self.status_label = None
         self.info_labels = {}
+        self.balance_label = None
+        self.receipt_label = None
 
         # Display scaling (set in show_popup)
         self.S = 1.0
@@ -210,7 +216,7 @@ class GasolineScreen:
             elif roll < 0.08:
                 new_price += random.uniform(0.08, 0.20)
 
-            station["price"] = round(max(base - 0.45, min(base + 0.45, new_price)), 2)
+            station["price"] = round(max(base - 0.30, min(base + 0.30, new_price)), 2)
 
     def refresh_pretend_station(self, force=False):
         now = time.monotonic()
@@ -299,14 +305,40 @@ class GasolineScreen:
     # FUEL GAUGE & CONTROLS
     # ==========================================
 
+    def _set_receipt(self, text, color=None):
+        if self.receipt_label is not None:
+            self.receipt_label.config(text=text, fg=color or DIM)
+
     def refuel_tank(self):
-        self.current_fuel = self.tank_capacity
-        self.low_alert_shown = False
-        self.critical_alert_shown = False
+        gallons_needed = self.gallons_to_full()
+        price = self.gas_price
+
+        if gallons_needed < 0.01:
+            self._set_receipt("TANK ALREADY FULL", DIM)
+            return
+
+        if self.balance < 0.01:
+            self._set_receipt("NOT ENOUGH FUNDS", CRIT_COLOR)
+            return
+
+        full_cost = round(gallons_needed * price, 2)
+        if self.balance >= full_cost:
+            gallons_bought = gallons_needed
+            cost = full_cost
+            self._set_receipt(f"-${cost:,.2f}  ({gallons_bought:.1f} gal)", ACCENT)
+        else:
+            # Not enough money for a full tank: buy what you can afford
+            cost = round(self.balance, 2)
+            gallons_bought = cost / price
+            self._set_receipt(
+                f"LOW FUNDS  -${cost:,.2f}  ({gallons_bought:.1f} gal)", WARN_COLOR
+            )
+
+        self.current_fuel = min(self.tank_capacity, self.current_fuel + gallons_bought)
+        self.balance = max(0.0, round(self.balance - cost, 2))
         self.last_update = time.monotonic()
         self.update_gauge()
         self.update_information()
-        self.refresh_pretend_station(force=True)
 
     def update_gauge(self):
         if self.fuel_label is None or self.canvas is None:
@@ -373,6 +405,12 @@ class GasolineScreen:
         for name, value in values.items():
             if name in self.info_labels:
                 self.info_labels[name].config(text=value)
+
+        if self.balance_label is not None:
+            self.balance_label.config(
+                text=f"${self.balance:,.2f}",
+                fg=ACCENT if self.balance >= 20.0 else CRIT_COLOR,
+            )
 
         if percent <= 10.0:
             self.status_label.config(text="CRITICAL FUEL LEVEL", fg=CRIT_COLOR)
@@ -490,6 +528,39 @@ class GasolineScreen:
             bg=BG_COLOR,
         ).pack()
         tk.Frame(header, bg=ACCENT, height=2, width=sp(800)).pack(pady=sp(12))
+
+        # ---- Balance (top right corner) ----
+        balance_box = tk.Frame(
+            root,
+            bg=PANEL,
+            highlightbackground=ACCENT,
+            highlightthickness=2,
+            padx=sp(22),
+            pady=sp(10),
+        )
+        balance_box.place(relx=1.0, x=-sp(30), y=sp(25), anchor="ne")
+
+        tk.Label(
+            balance_box,
+            text="B A L A N C E",
+            font=font(18, "bold"),
+            fg=TEXT_SECONDARY,
+            bg=PANEL,
+        ).pack(anchor="e")
+
+        self.balance_label = tk.Label(
+            balance_box,
+            text=f"${self.balance:,.2f}",
+            font=font(40, "bold"),
+            fg=ACCENT,
+            bg=PANEL,
+        )
+        self.balance_label.pack(anchor="e")
+
+        self.receipt_label = tk.Label(
+            balance_box, text="", font=font(16), fg=DIM, bg=PANEL
+        )
+        self.receipt_label.pack(anchor="e")
 
         # ---- Buttons (packed before the body so they never get pushed off) ----
         button_frame = tk.Frame(root, bg=BG_COLOR)
