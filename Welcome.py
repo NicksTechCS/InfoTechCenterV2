@@ -1,19 +1,18 @@
-
 import tkinter as tk
 from tkinter import ttk
 from datetime import datetime
+
+# Opens the fuel dashboard from Fuel.py
+from Fuel import open_fuel_screen
 
 
 def create_welcome_screen():
     root = tk.Tk()
     root.title("Car Welcome Screen")
 
-    # Window size
+    # Window size and centering
     window_width = 900
     window_height = 650
-    root.geometry(f"{window_width}x{window_height}")
-
-    # Center window
     screen_width = root.winfo_screenwidth()
     screen_height = root.winfo_screenheight()
     x = (screen_width - window_width) // 2
@@ -27,24 +26,22 @@ def create_welcome_screen():
     ACCENT = "#7dcea0"
 
     root.configure(bg=BG_COLOR)
-    root.bind("<Escape>", lambda e: root.destroy())
+    root.bind("<Escape>", lambda event: root.destroy())
     root.resizable(True, True)
 
     # ======================
     # STARTUP SCREEN
     # ======================
-
     startup_frame = tk.Frame(root, bg=BG_COLOR)
     startup_frame.pack(expand=True)
 
-    startup_title = tk.Label(
+    tk.Label(
         startup_frame,
         text="Initializing Systems",
         font=("Helvetica", 32, "bold"),
         fg=TEXT_MAIN,
         bg=BG_COLOR
-    )
-    startup_title.pack(pady=(80, 20))
+    ).pack(pady=(80, 20))
 
     status_label = tk.Label(
         startup_frame,
@@ -64,10 +61,8 @@ def create_welcome_screen():
     )
     progress_label.pack(pady=10)
 
-    # Loading bar style
     style = ttk.Style()
     style.theme_use("clam")
-
     style.configure(
         "Green.Horizontal.TProgressbar",
         troughcolor="#143028",
@@ -78,7 +73,6 @@ def create_welcome_screen():
         darkcolor=ACCENT
     )
 
-    # Loading bar
     loading_bar = ttk.Progressbar(
         startup_frame,
         style="Green.Horizontal.TProgressbar",
@@ -101,7 +95,6 @@ def create_welcome_screen():
     # ======================
     # MAIN WELCOME SCREEN
     # ======================
-
     welcome_frame = tk.Frame(root, bg=BG_COLOR)
 
     welcome_title = tk.Label(
@@ -113,7 +106,6 @@ def create_welcome_screen():
     )
     welcome_title.pack(pady=(40, 5))
 
-    # Change Driver - directly underneath name
     change_frame = tk.Frame(welcome_frame, bg=BG_COLOR)
     change_frame.pack(pady=(0, 15))
 
@@ -125,7 +117,6 @@ def create_welcome_screen():
 
     def update_name():
         new_name = name_entry.get().strip()
-
         if new_name:
             welcome_title.config(text=f"Hi {new_name}")
 
@@ -171,29 +162,25 @@ def create_welcome_screen():
         command=update_name
     )
 
-    # Subtitle
-    subtitle = tk.Label(
+    tk.Label(
         welcome_frame,
         text="Welcome Aboard",
         font=("Helvetica", 22),
         fg=ACCENT,
         bg=BG_COLOR
-    )
-    subtitle.pack(pady=(0, 8))
+    ).pack(pady=(0, 8))
 
-    drive_safe_label = tk.Label(
+    tk.Label(
         welcome_frame,
         text="Drive Safe",
         font=("Helvetica", 18),
         fg=TEXT_SECONDARY,
         bg=BG_COLOR
-    )
-    drive_safe_label.pack(pady=(0, 20))
+    ).pack(pady=(0, 20))
 
     # ======================
     # SEATBELT SECTION
     # ======================
-
     seatbelt_frame = tk.Frame(welcome_frame, bg=BG_COLOR)
     seatbelt_frame.pack(pady=15)
 
@@ -211,25 +198,20 @@ def create_welcome_screen():
     def toggle_seatbelt():
         if seatbelt_on.get():
             seatbelt_on.set(False)
-
             seatbelt_status.config(
                 text="Seatbelt: Not Fastened",
                 fg="#e57373"
             )
-
             seatbelt_button.config(
                 text="Fasten Seatbelt",
                 bg="#c62828"
             )
-
         else:
             seatbelt_on.set(True)
-
             seatbelt_status.config(
                 text="Seatbelt: Fastened ✓",
                 fg="#81c784"
             )
-
             seatbelt_button.config(
                 text="Unfasten Seatbelt",
                 bg="#2e7d32"
@@ -251,9 +233,37 @@ def create_welcome_screen():
     seatbelt_button.pack(pady=10)
 
     # ======================
+    # FUEL DASHBOARD BUTTON
+    # ======================
+    def launch_fuel_dashboard():
+        try:
+            open_fuel_screen(root)
+        except Exception as error:
+            from tkinter import messagebox
+            messagebox.showerror(
+                "Could not open Fuel Dashboard",
+                f"Something went wrong:\n\n{error}"
+            )
+
+    fuel_button = tk.Button(
+        welcome_frame,
+        text="⛽  Fuel Dashboard",
+        font=("Helvetica", 16, "bold"),
+        fg="white",
+        bg="#1a6b4f",
+        activebackground="#145a42",
+        activeforeground="white",
+        relief="flat",
+        padx=25,
+        pady=12,
+        cursor="hand2",
+        command=launch_fuel_dashboard
+    )
+    fuel_button.pack(pady=12)
+
+    # ======================
     # LIVE CLOCK
     # ======================
-
     time_label = tk.Label(
         welcome_frame,
         text="",
@@ -267,11 +277,9 @@ def create_welcome_screen():
         current_time = datetime.now().strftime(
             "%A, %B %d  •  %I:%M:%S %p"
         )
-
         time_label.config(text=current_time)
         root.after(1000, update_time)
 
-    # Exit hint
     exit_hint = tk.Label(
         root,
         text="Press ESC to exit",
@@ -284,7 +292,6 @@ def create_welcome_screen():
     # ======================
     # STARTUP SEQUENCE
     # ======================
-
     messages = [
         ("Checking sensors...", "Engine • Brakes • Tires"),
         ("Verifying safety systems...", "Airbags • ABS • Stability Control"),
@@ -294,49 +301,32 @@ def create_welcome_screen():
     ]
 
     def run_startup(index=0):
-
         if index < len(messages):
-
             main_text, sub_text = messages[index]
-
             status_label.config(text=main_text)
             progress_label.config(text=sub_text)
 
-            # Smooth loading animation
             start_value = index * 20
             end_value = (index + 1) * 20
 
             def animate_progress(value=start_value):
-
                 if value <= end_value:
-
                     loading_bar["value"] = value
-
-                    loading_percentage.config(
-                        text=f"{int(value)}%"
-                    )
-
+                    loading_percentage.config(text=f"{value}%")
                     root.after(
                         25,
                         lambda: animate_progress(value + 1)
                     )
-
                 else:
-                    root.after(
-                        200,
-                        lambda: run_startup(index + 1)
-                    )
+                    root.after(200, lambda: run_startup(index + 1))
 
             animate_progress()
-
         else:
             startup_frame.pack_forget()
             welcome_frame.pack(expand=True)
             update_time()
 
-    # Start startup animation
     run_startup()
-
     root.mainloop()
 
 

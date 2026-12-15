@@ -28,6 +28,7 @@ class GasolineScreen:
         start_lat=42.9634,
         start_lon=-85.6681,
         speed_mph=35.0,
+        parent=None,
     ):
         if tank_capacity <= 0:
             raise ValueError("tank_capacity must be greater than 0")
@@ -67,6 +68,7 @@ class GasolineScreen:
         self.station_distance = "--"
         self.station_price = self.gas_price
 
+        self.parent = parent
         self.root = None
         self.canvas = None
         self.fuel_label = None
@@ -349,7 +351,7 @@ class GasolineScreen:
     # ==========================================
 
     def show_popup(self):
-        root = tk.Tk()
+        root = tk.Toplevel(self.parent) if self.parent is not None else tk.Tk()
         self.root = root
         self.last_update = time.monotonic()
 
@@ -500,7 +502,8 @@ class GasolineScreen:
         root.attributes("-topmost", True)
         root.after(200, lambda: root.attributes("-topmost", False))
         self.root.after(1000, self.simulate_fuel)
-        root.mainloop()
+        if self.parent is None:
+            root.mainloop()
 
 
 if __name__ == "__main__":
@@ -514,3 +517,9 @@ if __name__ == "__main__":
         speed_mph=35.0,
     )
     car.show_popup()
+
+# Function called by the Fuel button in Welcome.py.
+def open_fuel_screen(parent):
+    car = GasolineScreen(parent=parent)
+    car.show_popup()
+    return car
