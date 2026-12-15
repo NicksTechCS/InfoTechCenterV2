@@ -10,14 +10,8 @@ def create_welcome_screen():
     root = tk.Tk()
     root.title("Car Welcome Screen")
 
-    # Window size and centering
-    window_width = 900
-    window_height = 650
-    screen_width = root.winfo_screenwidth()
-    screen_height = root.winfo_screenheight()
-    x = (screen_width - window_width) // 2
-    y = (screen_height - window_height) // 2
-    root.geometry(f"{window_width}x{window_height}+{x}+{y}")
+    # Full screen (ESC exits the app, F11 toggles full screen)
+    root.attributes("-fullscreen", True)
 
     # Rainforest color palette
     BG_COLOR = "#0d1f1a"
@@ -27,7 +21,12 @@ def create_welcome_screen():
 
     root.configure(bg=BG_COLOR)
     root.bind("<Escape>", lambda event: root.destroy())
-    root.resizable(True, True)
+    root.bind(
+        "<F11>",
+        lambda event: root.attributes(
+            "-fullscreen", not root.attributes("-fullscreen")
+        ),
+    )
 
     # ======================
     # STARTUP SCREEN
