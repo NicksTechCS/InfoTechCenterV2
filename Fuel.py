@@ -42,6 +42,9 @@ PRETEND_STATIONS = [
     {"name": "Shell Station", "lat": 42.9740, "lon": -85.6540, "price": 3.59},
     {"name": "Marathon Gas", "lat": 42.9510, "lon": -85.6590, "price": 3.45},
     {"name": "BP Connect", "lat": 42.9810, "lon": -85.6790, "price": 3.64},
+    {"name": "Costco Gas", "lat": 42.9450, "lon": -85.6700, "price": 3.29},
+    {"name": "Sunoco", "lat": 42.9700, "lon": -85.6850, "price": 3.55},
+    {"name": "Circle K", "lat": 42.9620, "lon": -85.6520, "price": 3.52},
 ]
 
 
@@ -50,12 +53,13 @@ class GasolineScreen:
     def __init__(
         self,
         tank_capacity=15.0,
-        current_fuel=10.5,
+        current_fuel=15.0,
         mpg=28.0,
         fill_side="Right",
         start_lat=42.9634,
         start_lon=-85.6681,
         speed_mph=35.0,
+        sim_speed_multiplier=12.0,
         parent=None,
     ):
         if tank_capacity <= 0:
@@ -69,18 +73,23 @@ class GasolineScreen:
         # Background pretend movement & station scan state
         self.lat = float(start_lat)
         self.lon = float(start_lon)
+        self.start_lat = self.lat
+        self.start_lon = self.lon
         self.speed_mph = max(0.0, float(speed_mph))
         self.heading_deg = random.uniform(0.0, 360.0)
         self.last_station_refresh = 0.0
         self.station_refresh_interval = 4.0
 
-        # Fuel simulation (gallons consumed per minute)
+        # Fuel simulation (gallons consumed per minute).
+        # Real burn = (speed / mpg) gallons per hour. The multiplier speeds it
+        # up so changes are visible: 12 means a full tank lasts about 1 hour.
+        # Lower it to make fuel drop slower (1.0 = real world, ~12 hours).
+        self.sim_speed_multiplier = max(0.0, float(sim_speed_multiplier))
         if self.mpg > 0:
-            self.fuel_burn_per_minute = max(
-                0.02, (self.speed_mph / self.mpg) * (self.speed_mph / 60.0)
-            )
+            real_burn_per_minute = (self.speed_mph / self.mpg) / 60.0
         else:
-            self.fuel_burn_per_minute = 0.06
+            real_burn_per_minute = 0.02
+        self.fuel_burn_per_minute = real_burn_per_minute * self.sim_speed_multiplier
 
         self.last_update = time.monotonic()
 
@@ -95,6 +104,10 @@ class GasolineScreen:
         self.station_name = "Scanning..."
         self.station_distance = "--"
         self.station_price = self.gas_price
+        self.station_trend = ""
+
+        # Each station keeps a base price that its live price drifts around
+        self.stations = [dict(s, base=s["price"]) for s in PRETEND_STATIONS]
 
         self.parent = parent
         self.root = None
@@ -164,13 +177,40 @@ class GasolineScreen:
         self.heading_deg = (self.heading_deg + random.uniform(-12.0, 12.0)) % 360.0
         distance_miles = self.speed_mph * (elapsed_seconds / 3600.0)
 
+        cos_lat = max(0.1, math.cos(math.radians(self.lat)))
+
+        # If the car wanders too far, steer it back toward where it started
+        miles_from_start = self.calculate_distance(
+            self.lat, self.lon, self.start_lat, self.start_lon
+        )
+        if miles_from_start > 2.5:
+            north = self.start_lat - self.lat
+            east = (self.start_lon - self.lon) * cos_lat
+            self.heading_deg = math.degrees(math.atan2(east, north)) % 360.0
+
         heading_rad = math.radians(self.heading_deg)
         d_lat = (distance_miles * math.cos(heading_rad)) / 69.0
-        cos_lat = max(0.1, math.cos(math.radians(self.lat)))
         d_lon = (distance_miles * math.sin(heading_rad)) / (69.172 * cos_lat)
 
         self.lat += d_lat
         self.lon += d_lon
+
+    def _drift_prices(self):
+        """Random-walk every station's price around its base price."""
+        for station in self.stations:
+            base = station["base"]
+            pull_back = (base - station["price"]) * 0.15
+            step = random.uniform(-0.04, 0.04)
+            new_price = station["price"] + pull_back + step
+
+            # Occasional sale or spike for variety
+            roll = random.random()
+            if roll < 0.04:
+                new_price -= random.uniform(0.08, 0.20)
+            elif roll < 0.08:
+                new_price += random.uniform(0.08, 0.20)
+
+            station["price"] = round(max(base - 0.45, min(base + 0.45, new_price)), 2)
 
     def refresh_pretend_station(self, force=False):
         now = time.monotonic()
@@ -178,10 +218,11 @@ class GasolineScreen:
             return
 
         self.last_station_refresh = now
+        self._drift_prices()
         nearest = None
         nearest_dist = float("inf")
 
-        for station in PRETEND_STATIONS:
+        for station in self.stations:
             dist = self.calculate_distance(
                 self.lat, self.lon, station["lat"], station["lon"]
             )
@@ -190,6 +231,13 @@ class GasolineScreen:
                 nearest = station
 
         if nearest is not None:
+            if nearest["name"] == self.station_name:
+                if nearest["price"] > self.station_price:
+                    self.station_trend = "▲"
+                elif nearest["price"] < self.station_price:
+                    self.station_trend = "▼"
+            else:
+                self.station_trend = ""
             self.station_name = nearest["name"]
             self.station_distance = f"{nearest_dist:.1f} mi"
             self.station_price = nearest["price"]
@@ -340,7 +388,7 @@ class GasolineScreen:
             self.info_labels["Station Distance"].config(text=self.station_distance)
         if "Station Price" in self.info_labels:
             self.info_labels["Station Price"].config(
-                text=f"${self.station_price:.2f} / gal"
+                text=f"${self.station_price:.2f} / gal {self.station_trend}".rstrip()
             )
 
     # ==========================================
@@ -397,6 +445,9 @@ class GasolineScreen:
                 f"Remaining: {self.current_fuel:.2f} gallons",
                 parent=self.root,
             )
+
+        # Time spent on a popup shouldn't count as driving time
+        self.last_update = time.monotonic()
 
         try:
             if self.root.winfo_exists():
@@ -497,7 +548,7 @@ class GasolineScreen:
         ).pack(pady=(0, sp(10)))
 
         self.fuel_label = tk.Label(
-            left_inner, text="", font=font(170, "bold"), bg=PANEL
+            left_inner, text="", font=font(140, "bold"), bg=PANEL
         )
         self.fuel_label.pack(pady=sp(10))
 
@@ -599,7 +650,7 @@ class GasolineScreen:
 if __name__ == "__main__":
     car = GasolineScreen(
         tank_capacity=15.0,
-        current_fuel=10.5,
+        current_fuel=15.0,
         mpg=28.0,
         fill_side="Right",
         start_lat=42.9634,
